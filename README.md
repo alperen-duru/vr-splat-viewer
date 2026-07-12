@@ -38,12 +38,33 @@ python3 -m http.server 8123
 # or on the Quest (see "Testing on the headset" below).
 ```
 
-The page loads the bundled scene automatically (this build ships with the
-**HunyuanWorld bedroom**, `assets/bedroom_hq.ply` — 500k gaussians from the
-higher-quality `_hq` reconstruction, SH stripped, rotated upright and scaled to
-match). On desktop: **drag to look, WASD to move, Space/Shift to rise/sink** —
-this is just a preview; the real experience is in VR. Switch scenes by editing
-`splatFile` in `js/config.js`, or pick a file in-headset with "Load from device".
+The page loads the bundled scene automatically. This build ships **two** versions
+of the **HunyuanWorld bedroom** (both from the 16k-iteration `_hq` reconstruction):
+
+- **`assets/bedroom_max.ksplat`** — the default: **full 640k gaussians with
+  spherical harmonics (degree 2)** for view-dependent shading. Highest quality,
+  heaviest on the Quest.
+- **`assets/bedroom_hq.ply`** — lighter: 500k gaussians, SH stripped, flat colour.
+
+On desktop: **drag to look, WASD to move, Space/Shift to rise/sink** — this is
+just a preview; the real experience is in VR.
+
+### On-device tuning (find the Quest's ceiling without redeploying)
+
+Append URL params to the Pages URL on the headset to trade quality for FPS live —
+just change the URL and reload, no push needed:
+
+| URL | What you get |
+|---|---|
+| `…/` (default) | **Max**: 640k + SH degree 2 + native render scale |
+| `…/?sh=1&scale=0.9` | High: view-dependent shading, a bit lighter |
+| `…/?sh=0&scale=0.8` | Flat colour, faster (SH data ignored) |
+| `…/?file=./assets/bedroom_hq.ply&sh=0&scale=0.8` | Lightest: the 500k no-SH build |
+
+Params: `sh` = 0–2 · `scale` = 0.5–2.0 (framebuffer multiplier) · `aa` = 0/1 ·
+`file` = splat path. Watch the on-screen **FPS** readout (and the in-VR wrist
+panel) to see where it stops being smooth. Or set the same values permanently in
+`js/config.js`.
 
 > A synthetic demo scene is also included (`assets/sample.ply`). It is **Y-up**,
 > so if you point `splatFile` at it, zero out `splatRotation`/`splatPosition` and
@@ -235,8 +256,9 @@ vr-splat-viewer/
 │   ├── three.module.js                 # Three.js r160
 │   └── gaussian-splats-3d.module.js     # @mkkellogg/gaussian-splats-3d 0.4.7
 ├── assets/
-│   ├── bedroom_hq.ply  # bundled scene: HunyuanWorld _hq bedroom, 500k gaussians
-│   └── sample.ply      # synthetic demo scene (50,181 gaussians)
+│   ├── bedroom_max.ksplat # default: 640k gaussians + SH degree 2 (view-dependent)
+│   ├── bedroom_hq.ply     # lighter: 500k gaussians, SH stripped, flat
+│   └── sample.ply         # synthetic demo scene (50,181 gaussians)
 └── tools/
     ├── generate_sample_ply.py           # regenerates the sample scene
     ├── decimate_ply.py                  # random decimation (keeps all fields)

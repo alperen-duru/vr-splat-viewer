@@ -25,6 +25,27 @@ const $ = (id) => document.getElementById(id);
 const container = $('viewer');
 
 // ---------------------------------------------------------------------------
+//  On-device tuning via URL params (no redeploy needed) — great for finding the
+//  Quest's ceiling. Examples:
+//    ?sh=2&scale=1.0           max view-dependent shading, native render scale
+//    ?sh=0&scale=0.7           lightest / fastest
+//    ?file=./assets/bedroom_hq.ply   switch to the lighter (no-SH) build
+//  sh: 0-2 | scale: 0.5-2.0 | aa: 0/1 | file: <path>
+// ---------------------------------------------------------------------------
+(() => {
+  const q = new URLSearchParams(location.search);
+  const num = (k, lo, hi, cur) => {
+    if (!q.has(k)) return cur;
+    const v = parseFloat(q.get(k));
+    return Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : cur;
+  };
+  CONFIG.sphericalHarmonicsDegree = Math.round(num('sh', 0, 2, CONFIG.sphericalHarmonicsDegree));
+  CONFIG.xrFramebufferScale = num('scale', 0.5, 2.0, CONFIG.xrFramebufferScale);
+  if (q.has('aa')) CONFIG.antialiased = q.get('aa') === '1';
+  if (q.has('file')) CONFIG.splatFile = q.get('file');
+})();
+
+// ---------------------------------------------------------------------------
 //  Renderer
 // ---------------------------------------------------------------------------
 const renderer = new THREE.WebGLRenderer({

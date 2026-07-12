@@ -8,11 +8,14 @@ export const CONFIG = {
   // ---- (3a) Splat loaded automatically when the page opens ------------------
   // Relative path so it works on GitHub Pages under a project sub-path.
   // Set to null to open with an empty scene and use the file picker instead.
-  //   './assets/bedroom_hq.ply'    = the higher-quality bedroom (16k-iter _hq
-  //                                  reconstruction, 500k gaussians) — the default
-  //   './assets/sample.ply'        = the synthetic demo scene (Y-up; if you use
-  //                                  it, zero out splatRotation/splatPosition/scale)
-  splatFile: './assets/bedroom_hq.ply',
+  //   './assets/bedroom_max.ksplat' = MAX build: full 640k gaussians from the 16k-iter
+  //                                  _hq run WITH spherical harmonics (view-dependent
+  //                                  shading). Heaviest — the default. Dial back with
+  //                                  URL params (see app.js) if the Quest struggles.
+  //   './assets/bedroom_hq.ply'    = lighter build: 500k gaussians, SH stripped, flat.
+  //   './assets/sample.ply'        = synthetic demo scene (Y-up; if you use it, zero
+  //                                  out splatRotation/splatPosition and set scale 1).
+  splatFile: './assets/bedroom_max.ksplat',
 
   // 'auto' detects the format from the file extension. Force it when loading a
   // blob/URL without an extension: 'ply' | 'splat' | 'ksplat' | 'spz'.
@@ -33,15 +36,16 @@ export const CONFIG = {
   splatAlphaRemovalThreshold: 5,
 
   // ---- (4) Quest 2 performance (weak standalone mobile GPU) -----------------
-  // Spherical-harmonics degree: 0 = flat colour, fastest & lightest (Quest
-  // default). 1–2 add view-dependent shading but cost GPU + memory. NOTE: the
-  // bundled bedroom_hq.ply has SH stripped to stay light, so this stays 0. For
-  // view-dependent shading, rebuild the file keeping SH (see README) and set 1.
-  sphericalHarmonicsDegree: 0,
+  // Spherical-harmonics degree: 0 = flat colour, fastest & lightest. 1–2 add
+  // view-dependent shading but cost GPU + memory. bedroom_max.ksplat carries SH
+  // degree 2 data, so this is set to 2 (MAX). Override live on the Quest with
+  // ?sh=1 or ?sh=0 (no redeploy) if it's too heavy.
+  sphericalHarmonicsDegree: 2,
 
   // VR render-resolution multiplier. THE main Quest 2 perf lever. 0.5 = fast but
-  // soft, 1.0 = crisp but heavy. Applied when the VR session starts.
-  xrFramebufferScale: 0.8,
+  // soft, 1.0 = native/crisp (MAX). Applied when the VR session starts. Override
+  // live with ?scale=0.8 etc.
+  xrFramebufferScale: 1.0,
 
   // Compress the in-memory splat buffer for non-.ksplat files: 0 = none,
   // 1 = 16-bit (≈half the RAM, tiny quality hit — good for Quest), 2 = 8-bit.
