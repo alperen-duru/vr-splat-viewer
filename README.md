@@ -38,12 +38,29 @@ python3 -m http.server 8123
 # or on the Quest (see "Testing on the headset" below).
 ```
 
-The page loads the bundled `assets/sample.ply` automatically. On desktop:
-**drag to look, WASD to move, Space/Shift to rise/sink** — this is just a
-preview; the real experience is in VR.
+The page loads the bundled scene automatically (this build ships with the
+**HunyuanWorld bedroom**, `assets/bedroom_lite.ply` — 350k gaussians, decimated
+from the original 840k and rotated upright). On desktop: **drag to look, WASD to
+move, Space/Shift to rise/sink** — this is just a preview; the real experience
+is in VR. Switch scenes by editing `splatFile` in `js/config.js`, or pick a file
+in-headset with "Load from device".
 
-> If `assets/sample.ply` is missing, regenerate it:
-> `python3 tools/generate_sample_ply.py assets/sample.ply`
+> A synthetic demo scene is also included (`assets/sample.ply`). It is **Y-up**,
+> so if you point `splatFile` at it, zero out `splatRotation`/`splatPosition` in
+> `config.js`. Regenerate it with `python3 tools/generate_sample_ply.py assets/sample.ply`.
+
+### Shrinking a splat for the Quest (no SuperSplat needed)
+
+`tools/decimate_ply.py` randomly thins a 3DGS `.ply` to a target gaussian count —
+handy when a HunyuanWorld/COLMAP splat is too heavy for the headset:
+
+```bash
+python3 tools/decimate_ply.py input.ply output.ply 350000   # keep ~350k gaussians
+python3 tools/decimate_ply.py input.ply output.ply 0.4       # or keep 40%
+```
+
+The bundled bedroom was made this way. For maximum quality, SuperSplat's
+importance-based prune is a little better; this is the tool-free option.
 
 ---
 
