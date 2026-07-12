@@ -39,28 +39,44 @@ python3 -m http.server 8123
 ```
 
 The page loads the bundled scene automatically (this build ships with the
-**HunyuanWorld bedroom**, `assets/bedroom_lite.ply` — 350k gaussians, decimated
-from the original 840k and rotated upright). On desktop: **drag to look, WASD to
-move, Space/Shift to rise/sink** — this is just a preview; the real experience
-is in VR. Switch scenes by editing `splatFile` in `js/config.js`, or pick a file
-in-headset with "Load from device".
+**HunyuanWorld bedroom**, `assets/bedroom_hq.ply` — 500k gaussians from the
+higher-quality `_hq` reconstruction, SH stripped, rotated upright and scaled to
+match). On desktop: **drag to look, WASD to move, Space/Shift to rise/sink** —
+this is just a preview; the real experience is in VR. Switch scenes by editing
+`splatFile` in `js/config.js`, or pick a file in-headset with "Load from device".
 
 > A synthetic demo scene is also included (`assets/sample.ply`). It is **Y-up**,
-> so if you point `splatFile` at it, zero out `splatRotation`/`splatPosition` in
-> `config.js`. Regenerate it with `python3 tools/generate_sample_ply.py assets/sample.ply`.
+> so if you point `splatFile` at it, zero out `splatRotation`/`splatPosition` and
+> set `splatScale:[1,1,1]`. Regenerate it with `python3 tools/generate_sample_ply.py assets/sample.ply`.
 
 ### Shrinking a splat for the Quest (no SuperSplat needed)
 
-`tools/decimate_ply.py` randomly thins a 3DGS `.ply` to a target gaussian count —
-handy when a HunyuanWorld/COLMAP splat is too heavy for the headset:
+Two pure-Python tools. `tools/ply_core.py` is the one to use for a HunyuanWorld
+`_hq` file — it drops the bulky spherical-harmonics fields (≈4× smaller, no
+visible change at SH degree 0) **and** decimates in one step:
 
 ```bash
-python3 tools/decimate_ply.py input.ply output.ply 350000   # keep ~350k gaussians
-python3 tools/decimate_ply.py input.ply output.ply 0.4       # or keep 40%
+# HunyuanWorld _hq bedroom -> the bundled 500k, SH-stripped file:
+python3 tools/ply_core.py \
+  ~/research-agent/HunyuanWorld2/worldgen_results/bedroom_hq/ply/point_cloud_15999.ply \
+  assets/bedroom_hq.ply 500000
+
+python3 tools/ply_core.py in.ply out.ply 400000 --keep-sh   # keep SH (see below)
+python3 tools/decimate_ply.py in.ply out.ply 350000          # decimate only, keep all fields
 ```
 
-The bundled bedroom was made this way. For maximum quality, SuperSplat's
-importance-based prune is a little better; this is the tool-free option.
+The bundled bedroom was made with the first command. For maximum quality,
+SuperSplat's importance-based prune is a little better; these are the tool-free
+options.
+
+### Optional: view-dependent shading (spherical harmonics)
+
+The `_hq` source carries full SH (degree 3) data — dropping it keeps things fast,
+but you can keep it for more realistic, view-dependent shading (soft shading /
+glossy surfaces shift as you move). It costs GPU + memory on the Quest 2, so it's
+opt-in: rebuild with `--keep-sh`, convert to `.ksplat` in `convert.html`
+(choose SH degree 1), point `splatFile` at the `.ksplat`, and set
+`sphericalHarmonicsDegree: 1` in `config.js`. Watch the FPS readout.
 
 ---
 
@@ -219,9 +235,12 @@ vr-splat-viewer/
 │   ├── three.module.js                 # Three.js r160
 │   └── gaussian-splats-3d.module.js     # @mkkellogg/gaussian-splats-3d 0.4.7
 ├── assets/
-│   └── sample.ply      # generated test scene (50,181 gaussians)
+│   ├── bedroom_hq.ply  # bundled scene: HunyuanWorld _hq bedroom, 500k gaussians
+│   └── sample.ply      # synthetic demo scene (50,181 gaussians)
 └── tools/
-    └── generate_sample_ply.py           # regenerates the sample scene
+    ├── generate_sample_ply.py           # regenerates the sample scene
+    ├── decimate_ply.py                  # random decimation (keeps all fields)
+    └── ply_core.py                      # strip SH/normals + decimate (for _hq files)
 ```
 
 ---

@@ -8,10 +8,11 @@ export const CONFIG = {
   // ---- (3a) Splat loaded automatically when the page opens ------------------
   // Relative path so it works on GitHub Pages under a project sub-path.
   // Set to null to open with an empty scene and use the file picker instead.
-  //   './assets/bedroom_lite.ply'  = the HunyuanWorld bedroom, decimated to 350k
+  //   './assets/bedroom_hq.ply'    = the higher-quality bedroom (16k-iter _hq
+  //                                  reconstruction, 500k gaussians) — the default
   //   './assets/sample.ply'        = the synthetic demo scene (Y-up; if you use
-  //                                  it, zero out splatRotation/splatPosition below)
-  splatFile: './assets/bedroom_lite.ply',
+  //                                  it, zero out splatRotation/splatPosition/scale)
+  splatFile: './assets/bedroom_hq.ply',
 
   // 'auto' detects the format from the file extension. Force it when loading a
   // blob/URL without an extension: 'ply' | 'splat' | 'ksplat' | 'spz'.
@@ -21,10 +22,11 @@ export const CONFIG = {
   // often tilted or off-scale — adjust these to stand the world upright and put
   // the ground near y = 0. rotation is a quaternion [x, y, z, w].
   // The bedroom (and HY-World scenes generally) is Z-up, so we rotate -90° about
-  // X to make it Y-up, then lift the floor (was at z=-1.83) up to y=0.
-  splatPosition: [0, 1.83, 0],
+  // X to make it Y-up. The _hq scene is at ~1.6x scale, so we shrink it to match
+  // and lift the floor (was at scaled z=-1.98) up to y=0.
+  splatPosition: [0, 1.98, 0],
   splatRotation: [-0.70711, 0, 0, 0.70711],   // -90° about X (Z-up -> Y-up)
-  splatScale:    [1, 1, 1],                    // raise/lower if the room feels too big/small
+  splatScale:    [0.63, 0.63, 0.63],          // raise/lower if the room feels too big/small
 
   // Discard splats with alpha below this (0–255) at load time — trims faint
   // floaters and saves memory. 0 keeps everything.
@@ -32,13 +34,14 @@ export const CONFIG = {
 
   // ---- (4) Quest 2 performance (weak standalone mobile GPU) -----------------
   // Spherical-harmonics degree: 0 = flat colour, fastest & lightest (Quest
-  // default). 1–2 add view-dependent shading but cost GPU + memory. Applied at
-  // load time — changing it reloads the current splat.
+  // default). 1–2 add view-dependent shading but cost GPU + memory. NOTE: the
+  // bundled bedroom_hq.ply has SH stripped to stay light, so this stays 0. For
+  // view-dependent shading, rebuild the file keeping SH (see README) and set 1.
   sphericalHarmonicsDegree: 0,
 
   // VR render-resolution multiplier. THE main Quest 2 perf lever. 0.5 = fast but
   // soft, 1.0 = crisp but heavy. Applied when the VR session starts.
-  xrFramebufferScale: 0.75,
+  xrFramebufferScale: 0.8,
 
   // Compress the in-memory splat buffer for non-.ksplat files: 0 = none,
   // 1 = 16-bit (≈half the RAM, tiny quality hit — good for Quest), 2 = 8-bit.
