@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Splat Converter → .ksplat</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; min-height: 100vh; background: #0b0e14; color: #dfe8f3;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex; align-items: flex-start; justify-content: center; padding: 32px 16px; }
+    .card { width: 560px; max-width: 100%; background: rgba(14,18,26,0.9);
+      border: 1px solid rgba(90,160,230,0.25); border-radius: 14px; padding: 22px 24px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+    h1 { font-size: 19px; margin: 0 0 4px; }
+    p.sub { color: #8ba1b7; margin: 0 0 18px; font-size: 13.5px; line-height: 1.5; }
+    label { display: block; color: #9fb6cc; font-size: 12.5px; margin: 14px 0 5px; }
+    input[type=file] { width: 100%; }
+    select, input[type=number] { width: 100%; background: #10151d; color: #dfe8f3;
+      border: 1px solid rgba(120,150,180,0.3); border-radius: 8px; padding: 7px 9px; font-size: 14px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button { margin-top: 20px; width: 100%; background: rgba(51,255,170,0.15); color: #7dffce;
+      border: 1px solid #33ffaa; border-radius: 9px; padding: 11px; font-size: 15px; font-weight: 600;
+      cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    #log { margin-top: 16px; font-size: 12.5px; color: #9fb6cc; white-space: pre-wrap;
+      background: #0d1219; border-radius: 8px; padding: 10px 12px; min-height: 20px;
+      font-variant-numeric: tabular-nums; }
+    a.back { color: #6cc0ff; font-size: 13px; text-decoration: none; }
+    code { background: #0d1219; padding: 1px 5px; border-radius: 5px; color: #c9dcec; }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "./vendor/three.module.js",
+      "@mkkellogg/gaussian-splats-3d": "./vendor/gaussian-splats-3d.module.js" } }
+  </script>
+</head>
+<body>
+  <div class="card">
+    <a class="back" href="./index.html">← back to viewer</a>
+    <h1 style="margin-top:10px;">Splat → .ksplat converter</h1>
+    <p class="sub">
+      Runs entirely in your browser (no upload, no server). Pick a <code>.ply</code> or
+      <code>.splat</code>, choose a compression level, and download an optimized
+      <code>.ksplat</code> — smaller and much faster to load on the Quest 2 than raw
+      <code>.ply</code>.
+    </p>
+
+    <label>Input file (.ply / .splat)</label>
+    <input id="file" type="file" accept=".ply,.splat" />
+
+    <div class="two">
+      <div>
+        <label>Compression</label>
+        <select id="compression">
+          <option value="0">0 — none (largest)</option>
+          <option value="1" selected>1 — 16-bit (recommended)</option>
+          <option value="2">2 — 8-bit (smallest)</option>
+        </select>
+      </div>
+      <div>
+        <label>Spherical harmonics</label>
+        <select id="sh">
+          <option value="0" selected>0 — flat colour (Quest)</option>
+          <option value="1">1 — needs SH in source</option>
+          <option value="2">2 — needs SH in source</option>
+        </select>
+      </div>
+    </div>
+
+    <label>Min alpha (0–255, discards fainter splats)</label>
+    <input id="minAlpha" type="number" value="1" min="0" max="255" />
+
+    <button id="go" disabled>Convert &amp; download .ksplat</button>
+    <div id="log">Waiting for a file…</div>
+  </div>
+
+  <script type="module">
+    import * as GaussianSplats3D from './vendor/gaussian-splats-3d.module.js';
+
+    const $ = (id) => document.getElementById(id);
+    const log = (m) => { $('log').textContent = m; };
+    let file = null;
+
+    $('file').addEventListener('change', (e) => {
+      file = e.target.files && e.target.files[0];
+      $('go').disabled = !file;
+      log(file ? `Ready: ${file.name} (${(file.size / 1e6).toFixed(1)} MB)` : 'Waiting for a file…');
+    });
+
+    $('go').addEventListener('click', async () => {
+      if (!file) return;
+      $('go').disabled = true;
+      const url = URL.createObjectURL(file);
+      const compression = parseInt($('compression').value, 10);
+      const shDegree = parseInt($('sh').value, 10);
+      const minAlpha = parseInt($('minAlpha').value, 10) || 0;
+      const outName = file.name.replace(/\.(ply|splat)$/i, '') + '.ksplat';
+      const t0 = performance.now();
+      log('Parsing & optimizing… (large files can take a while and use a lot of RAM)');
+
+      try {
+        const onProgress = (p) => {
+          if (typeof p === 'number') log(`Processing… ${Math.round(p)}%`);
+        };
+        // PlyLoader.loadFromURL(fileName, onProgress, progressiveLoadToSplatBuffer,
+        //   onProgressiveLoadSectionProgress, minimumAlpha, compressionLevel,
+        //   optimizeSplatData, outSphericalHarmonicsDegree, headers)
+        const isSplat = /\.splat$/i.test(file.name);
+        const loader = isSplat ? GaussianSplats3D.SplatLoader : GaussianSplats3D.PlyLoader;
+        let splatBuffer;
+        // Both share leading args: (fileName, onProgress, progressiveLoadToSplatBuffer,
+        //   onProgressiveLoadSectionProgress, minimumAlpha, compressionLevel, optimizeSplatData, …).
+        // PlyLoader takes an extra outSphericalHarmonicsDegree after optimizeSplatData.
+        if (isSplat) {
+          splatBuffer = await loader.loadFromURL(url, onProgress, false, undefined, minAlpha, compression, true);
+        } else {
+          splatBuffer = await loader.loadFromURL(
+            url, onProgress, false, undefined, minAlpha, compression, true, shDegree, undefined,
+          );
+        }
+        GaussianSplats3D.KSplatLoader.downloadFile(splatBuffer, outName);
+        const secs = ((performance.now() - t0) / 1000).toFixed(1);
+        log(`Done in ${secs}s → downloaded ${outName}\nDrop it in the viewer's assets/ folder (or pick it with the file picker).`);
+      } catch (err) {
+        console.error(err);
+        log('Conversion failed: ' + (err && err.message ? err.message : err));
+      } finally {
+        URL.revokeObjectURL(url);
+        $('go').disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Big source splats — keep the decimated, Quest-ready versions instead.
+assets/bedroom.ply
+*.tmp
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
