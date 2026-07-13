@@ -4,74 +4,81 @@
 //  Everything here can also be overridden at runtime from the on-screen panel.
 // =============================================================================
 
+// ---- Scenes ----------------------------------------------------------------
+// Each scene bundles a splat file with the world transform that stands it
+// upright, puts the ground at y=0, sizes it life-like, and spawns the player.
+// Pick one on the URL with ?scene=<key> (default: minecraft_village). The
+// transforms for the HY-World scenes are computed from each scene's
+// position_meta_info.json (up_direction -> +Y, pano origin = eye height).
+const SCENES = {
+  // Walkable Minecraft village exterior — ~46x32 m walkable core, roam with
+  // teleport. Decimated to 450k gaussians, SH stripped, for the Quest 2.
+  minecraft_village: {
+    splatFile: './assets/minecraft_village.ply',
+    splatRotation: [-0.76185, 0.00000, 0.08991, 0.64148],
+    splatPosition: [-1.268, 1.094, 0.234],
+    splatScale:    [3.5272, 3.5272, 3.5272],
+    startPosition: [0, 0, 0],
+    startYawDegrees: 67.2,
+  },
+
+  // HunyuanWorld bedroom (16k-iteration _hq reconstruction), 500k gaussians,
+  // SH stripped — the setting that ran well on the Quest 2. ?scene=bedroom
+  bedroom: {
+    splatFile: './assets/bedroom_hq.ply',
+    splatRotation: [-0.70711, 0, 0, 0.70711],   // -90° about X (Z-up -> Y-up)
+    splatPosition: [0, 1.98, 0],
+    splatScale:    [0.63, 0.63, 0.63],
+    startPosition: [0, 0, 4.5],
+    startYawDegrees: 0,
+  },
+};
+
+const _params = new URLSearchParams(location.search);
+const _key = SCENES[_params.get('scene')] ? _params.get('scene') : 'minecraft_village';
+const _scene = SCENES[_key];
+
 export const CONFIG = {
-  // ---- (3a) Splat loaded automatically when the page opens ------------------
-  // Relative path so it works on GitHub Pages under a project sub-path.
-  // Set to null to open with an empty scene and use the file picker instead.
-  //   './assets/bedroom_hq.ply'    = the default: 500k gaussians, SH stripped, flat —
-  //                                  the setting that ran well on the Quest 2.
-  //   './assets/bedroom_max.ksplat' = MAX build (640k + SH degree 2). Too heavy for
-  //                                  smooth VR on a Quest 2 — kept only for experiments
-  //                                  via ?file=./assets/bedroom_max.ksplat&sh=1 etc.
-  //   './assets/sample.ply'        = synthetic demo scene (Y-up; if you use it, zero
-  //                                  out splatRotation/splatPosition and set scale 1).
-  splatFile: './assets/bedroom_hq.ply',
-
-  // 'auto' detects the format from the file extension. Force it when loading a
-  // blob/URL without an extension: 'ply' | 'splat' | 'ksplat' | 'spz'.
+  // ---- (3a) Splat + world transform (from the selected scene) ---------------
+  // Override the file alone at runtime with ?file=... (keeps the scene's
+  // transform). 'auto' detects format from the extension.
+  splatFile: _scene.splatFile,
   splatFormat: 'auto',
+  splatRotation: _scene.splatRotation,   // quaternion [x, y, z, w]
+  splatPosition: _scene.splatPosition,
+  splatScale:    _scene.splatScale,
 
-  // Optional world transform for the loaded scene. HY-World / COLMAP scenes are
-  // often tilted or off-scale — adjust these to stand the world upright and put
-  // the ground near y = 0. rotation is a quaternion [x, y, z, w].
-  // The bedroom (and HY-World scenes generally) is Z-up, so we rotate -90° about
-  // X to make it Y-up. The _hq scene is at ~1.6x scale, so we shrink it to match
-  // and lift the floor (was at scaled z=-1.98) up to y=0.
-  splatPosition: [0, 1.98, 0],
-  splatRotation: [-0.70711, 0, 0, 0.70711],   // -90° about X (Z-up -> Y-up)
-  splatScale:    [0.63, 0.63, 0.63],          // raise/lower if the room feels too big/small
-
-  // Discard splats with alpha below this (0–255) at load time — trims faint
-  // floaters and saves memory. 0 keeps everything.
+  // Discard splats with alpha below this (0–255) at load — trims faint floaters
+  // (e.g. wispy outdoor sky splats) and saves memory. 0 keeps everything.
   splatAlphaRemovalThreshold: 5,
 
   // ---- (4) Quest 2 performance (weak standalone mobile GPU) -----------------
-  // Spherical-harmonics degree: 0 = flat colour, fastest & lightest. 1–2 add
-  // view-dependent shading but cost GPU + memory. The default bedroom_hq.ply has
-  // SH stripped, so this stays 0. (SH degree 2 at 640k was too heavy for the Quest 2.)
+  // SH degree: 0 = flat colour, fastest & lightest. The bundled scenes have SH
+  // stripped, so this stays 0. (SH degree 2 at 640k was too heavy for Quest 2.)
   sphericalHarmonicsDegree: 0,
 
-  // VR render-resolution multiplier. THE main Quest 2 perf lever. 0.5 = fast but
-  // soft, 1.0 = native/crisp. Applied when the VR session starts. Override live
+  // VR render-resolution multiplier. THE main Quest 2 perf lever. Override live
   // with ?scale=... on the headset.
   xrFramebufferScale: 0.8,
 
-  // Compress the in-memory splat buffer for non-.ksplat files: 0 = none,
-  // 1 = 16-bit (≈half the RAM, tiny quality hit — good for Quest), 2 = 8-bit.
-  inMemoryCompressionLevel: 1,
-
-  // Treat devicePixelRatio as 1 in the flat (non-VR) preview — big win on
-  // high-DPI phones/monitors, negligible quality loss.
-  ignoreDevicePixelRatio: true,
-
-  // Extra anti-aliasing pass for gaussians. Off by default for performance.
-  antialiased: false,
+  inMemoryCompressionLevel: 1,   // 16-bit in-memory splats ≈ half the RAM
+  ignoreDevicePixelRatio: true,  // treat DPR as 1 in flat preview
+  antialiased: false,            // extra gaussian AA pass — off for perf
 
   // ---- (2) Locomotion -------------------------------------------------------
   moveSpeed: 2.2,          // metres / second, smooth glide (LEFT thumbstick)
   snapTurnDegrees: 30,     // snap-turn angle (RIGHT thumbstick left/right)
   teleportEnabled: true,   // push RIGHT thumbstick forward to aim, release to jump
-  deadZone: 0.18,          // thumbstick dead-zone
+  deadZone: 0.18,
 
-  // Player start. The "rig" is your feet; y should equal floorY. eyeHeight is
-  // only used for the flat desktop preview (in VR your real height is used).
-  startPosition: [0, 0, 4.5],
-  startYawDegrees: 0,      // yaw 0 faces -Z; spawn near one wall looking across the room
-  eyeHeight: 1.6,
-  floorY: 0,               // world height of the ground plane (teleport + grid)
+  // ---- Player start (from the selected scene) -------------------------------
+  startPosition: _scene.startPosition,   // feet; y is forced to floorY
+  startYawDegrees: _scene.startYawDegrees,
+  eyeHeight: 1.6,          // flat-preview eye height (VR uses your real height)
+  floorY: 0,               // world height of the ground plane
 
   // ---- Scene helpers --------------------------------------------------------
-  showFloorGrid: true,     // reference grid so you can tell you are moving
-  showHud: true,           // in-VR wrist panel with live FPS + gaussian count
+  showFloorGrid: true,
+  showHud: true,
   backgroundColor: 0x0b0e14,
 };
