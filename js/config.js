@@ -7,10 +7,23 @@
 // ---- Scenes ----------------------------------------------------------------
 // Each scene bundles a splat file with the world transform that stands it
 // upright, puts the ground at y=0, sizes it life-like, and spawns the player.
-// Pick one on the URL with ?scene=<key> (default: minecraft_village). The
+// Pick one on the URL with ?scene=<key> (default: minecraft_house). The
 // transforms for the HY-World scenes are computed from each scene's
 // position_meta_info.json (up_direction -> +Y, pano origin = eye height).
 const SCENES = {
+  // Minecraft villager-house interior — HIGH QUALITY: built from a 4K
+  // super-resolved panorama with 4x supervision, SH-3, 16k training steps
+  // (PSNR 31.2 — the sharpest world here). 500k gaussians, SH stripped for the
+  // Quest 2. Wander the enclosed room; the default scene.
+  minecraft_house: {
+    splatFile: './assets/minecraft_house.ply',
+    splatRotation: [-0.70159, 0.00000, 0.00649, 0.71255],
+    splatPosition: [0.168, 2.480, -1.440],
+    splatScale:    [1.0077, 1.0077, 1.0077],
+    startPosition: [0, 0, 0],
+    startYawDegrees: 71.5,
+  },
+
   // Walkable Minecraft village exterior — ~46x32 m walkable core, roam with
   // teleport. Decimated to 450k gaussians, SH stripped, for the Quest 2.
   minecraft_village: {
@@ -35,7 +48,7 @@ const SCENES = {
 };
 
 const _params = new URLSearchParams(location.search);
-const _key = SCENES[_params.get('scene')] ? _params.get('scene') : 'minecraft_village';
+const _key = SCENES[_params.get('scene')] ? _params.get('scene') : 'minecraft_house';
 const _scene = SCENES[_key];
 
 export const CONFIG = {
